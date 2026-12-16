@@ -315,7 +315,6 @@
     window.addEventListener('offline', actualizarEstadoRed);
     actualizarEstadoRed();
     sincronizarDiccionarioOffline();
-
     let lecturaActiva = false;
     let microActivo = false;
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -397,9 +396,8 @@
     let socket = null, salaActual = "", soyAnfitrion = false, modoActual = "";
     let palabraActual = null, puntos = 0, racha = 0, pistasUsadas = 0, historial = [];
     let roscoData = [], indiceRosco = 0, tiempoRestante = 180, timerInterval = null;
-    let jugadoresLocales = [];
-    let turnoLocalIdx = 0;
-    let rankingFinalOnline = [];
+    let jugadoresLocales = [], turnoLocalIdx = 0, rankingFinalOnline = [];
+    let cargandoDueloLocal = false;
 
     function normalizar(str) {
         return str.trim().toLowerCase()
@@ -424,7 +422,6 @@
         mostrarPantalla("screen-menu");
     }
 
-    // --- DUELO LOCAL MULTIJUGADOR EN 1 MÓVIL ---
     function abrirConfigDueloLocal() {
         if (!navigator.onLine && diccionarioOffline.length === 0) {
             return alert("Conéctate a internet una primera vez para descargar palabras offline.");
@@ -434,17 +431,13 @@
     }
 
     function generarInputsNombresLocal() {
-        const num = parseInt(document.getElementById("select-num-locales").value);
+        const num = parseInt(document.getElementById("select-num-locales").value, 10);
         const cont = document.getElementById("local-names-container");
         cont.innerHTML = "";
         for (let i = 1; i <= num; i++) {
             cont.innerHTML += `<input type="text" id="local-name-${i}" placeholder="Nombre Jugador ${i}" value="Jugador ${i}" maxlength="15">`;
         }
     }
-
-    let cargandoDueloLocal = false;
-
-       let cargandoDueloLocal = false;
 
     async function comenzarDueloLocal() {
         if (cargandoDueloLocal) return;
@@ -458,25 +451,21 @@
             const num = parseInt(document.getElementById("select-num-locales").value, 10);
             const segundosElegidos = parseInt(document.getElementById("select-tiempo").value, 10);
 
-            // Descargamos todos los roscos en paralelo a la vez (mucho más rápido)
-            const promesasRoscos = [];
+            const promesas = [];
             for (let i = 1; i <= num; i++) {
-                promesasRoscos.push(obtenerRosco());
+                promesas.push(obtenerRosco());
             }
-            const todosLosRoscos = await Promise.all(promesasRoscos);
+            const todosLosRoscos = await Promise.all(promesas);
 
             const nuevosJugadores = [];
             for (let i = 1; i <= num; i++) {
                 const inputNombre = document.getElementById(`local-name-${i}`);
                 const nombre = inputNombre ? (inputNombre.value.trim() || `Jugador ${i}`) : `Jugador ${i}`;
-                const suRosco = todosLosRoscos[i - 1]; // Rosco completo A-Z (sin recortar a 12)
+                const suRosco = todosLosRoscos[i - 1];
                 suRosco.forEach(item => item.estado = "pendiente");
                 nuevosJugadores.push({
-                    nombre: nombre,
-                    rosco: suRosco,
-                    indice: 0,
-                    tiempo: segundosElegidos,
-                    terminado: false
+                    nombre: nombre, rosco: suRosco, indice: 0,
+                    tiempo: segundosElegidos, terminado: false
                 });
             }
 
@@ -497,9 +486,6 @@
             btnEmpezar.innerText = textoOriginal;
         }
     }
-
-
-
     function pintarMarcadorLocal() {
         const bar = document.getElementById("online-ranking-bar");
         bar.innerHTML = jugadoresLocales.map((j, idx) => {
@@ -545,13 +531,11 @@
         const actual = jugadoresLocales[turnoLocalIdx];
         actual.tiempo = tiempoRestante;
 
-        // Comprobar si al jugador actual aún le quedan letras pendientes o pasadas
         const quedanLetras = actual.rosco.some(x => x.estado === "pendiente" || x.estado === "pasada");
         if (!quedanLetras || (actual.tiempo <= 0 && parseInt(document.getElementById("select-tiempo").value) > 0)) {
             actual.terminado = true;
         }
 
-        // Buscar siguiente jugador que no haya terminado
         for (let i = 1; i <= jugadoresLocales.length; i++) {
             const sigIdx = (turnoLocalIdx + i) % jugadoresLocales.length;
             if (!jugadoresLocales[sigIdx].terminado) {
@@ -560,12 +544,14 @@
                 return;
             }
         }
-
-        // Si todos terminaron, mostrar resumen final
         finalizarPartida();
     }
+
     function abrirLobbyOnline() {
         if (!navigator.onLine) return alert("Necesitas internet para jugar online.");
+        if (typeof io === "undefined") {
+            return alert("Cargando conexión online, espera 2 segundos y vuelve a pulsar.");
+        }
         if (!socket) {
             socket = io();
             configurarEventosSocket();
@@ -631,7 +617,6 @@
             pintarRankingEnVivo(jugadores);
         });
     }
-
     function pintarRankingEnVivo(jugadores) {
         const bar = document.getElementById("online-ranking-bar");
         const ordenados = [...jugadores].sort((a, b) => b.aciertos - a.aciertos);
@@ -723,6 +708,7 @@
         });
         return roscoLocal;
     }
+
     async function iniciarSolitario() {
         if (!navigator.onLine && diccionarioOffline.length === 0) {
             return alert("Conéctate a internet una primera vez para descargar palabras offline.");
@@ -772,7 +758,6 @@
         document.getElementById("stat-puntos").innerText = `Puntos: ${puntos}`;
         document.getElementById("stat-tiempo").innerText = `Racha: ${racha} 🔥`;
     }
-
     async function iniciarRosco() {
         if (!navigator.onLine && diccionarioOffline.length === 0) {
             return alert("Conéctate a internet una primera vez para descargar palabras offline.");
@@ -913,10 +898,7 @@
                 const j = jugadoresLocales[turnoLocalIdx];
                 const sig = calcularSiguienteIndice();
                 if (sig !== -1) j.indice = sig;
-                pasarTurnoSiguienteJugadorLocal(
-                    `❌ Fallo de ${j.nombre}`,
-                    `La palabra con la ${item.letra} era "${item.palabra.toUpperCase()}".`
-                );
+                pasarTurnoSiguienteJugadorLocal(`❌ Fallo de ${j.nombre}`, `La palabra con la ${item.letra} era "${item.palabra.toUpperCase()}".`);
                 return;
             }
             fb.style.color = "var(--danger)";
