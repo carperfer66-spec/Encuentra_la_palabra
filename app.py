@@ -14,17 +14,30 @@ RUTA_DICCIONARIO = os.path.join(os.path.dirname(__file__), "diccionario_juego.js
 with open(RUTA_DICCIONARIO, "r", encoding="utf-8") as f:
     DICCIONARIO_COMPLETO = json.load(f)
 
-# Clasificación automática de dificultad
 MARCAS_TECNICAS = ("bot.", "zool.", "quím.", "med.", "ant.", "desus.", "p. us.", "geom.", "anat.", "miner.", "arq.")
+TERMINACIONES_VERBALES = ("ando", "endo", "iendo", "yendo", "ado", "ada", "ados", "adas", "ido", "ida", "idos", "idas")
+
+def es_forma_verbal_derivada(palabra, definicion):
+    p = palabra.lower()
+    d = definicion.lower()
+    # Si la definición empieza indicando que es participio o gerundio
+    if d.startswith(("part.", "ger.", "participio", "gerundio")):
+        return True
+    # Si acaba en -ando/-endo/-ado/-ido y su definición describe una acción verbal ("que ...", "dicho de...")
+    if p.endswith(TERMINACIONES_VERBALES) and len(p) > 5:
+        if any(marca in d[:35] for marca in ("part.", "ger.", "acción", "efecto", "dicho de", "que ")):
+            return True
+    return False
 
 for item in DICCIONARIO_COMPLETO:
     palabra = item["palabra"]
-    definicion = item["definicion"].lower()
-    es_tecnica = any(marca in definicion for marca in MARCAS_TECNICAS)
+    definicion = item["definicion"]
+    es_tecnica = any(marca in definicion.lower() for marca in MARCAS_TECNICAS)
+    es_derivada = es_forma_verbal_derivada(palabra, definicion)
 
-    if len(palabra) <= 6 and not es_tecnica:
+    if len(palabra) <= 6 and not es_tecnica and not es_derivada:
         item["nivel"] = "facil"
-    elif len(palabra) <= 9 and not es_tecnica:
+    elif len(palabra) <= 9 and not es_tecnica and not es_derivada:
         item["nivel"] = "medio"
     else:
         item["nivel"] = "dificil"
@@ -94,49 +107,73 @@ def generar_rosco():
     nivel = request.args.get("nivel", "medio")
     return jsonify(crear_lista_rosco(27, nivel))
 
-# --- EVENTOS MULTIJUGADOR ONLINE ---
+# --- SALAS MULTIJUGADOR SIN LÍMITE DE JUGADORES ---
 @socketio.on("crear_sala")
 def handle_crear_sala(data):
     codigo = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
     nivel = data.get("nivel", "medio")
-    rosco_compartido = crear_lista_rosco(15, nivel)
+    tiempo = int(data.get("tiempo", 180))
+    nombre = data.get("nombre", "Anfitrión").strip() or "Anfitrión"
+    rosco_compartido = crear_lista_rosco(20, nivel)
+
     salas[codigo] = {
-        "jugadores": [{"nombre": data.get("nombre", "Jugador 1"), "aciertos": 0, "terminado": False}],
-        "rosco": rosco_compartido
+        "jugadores": [{"id": request.sid, "nombre": nombre, "aciertos": 0, "terminado": False}],
+        "rosco": rosco_compartido,
+        "tiempo": tiempo,
+        "iniciada": False
     }
     join_room(codigo)
-    emit("sala_creada", {"codigo": codigo, "rosco": rosco_compartido})
+    emit("sala_actualizada", {
+        "codigo": codigo,
+        "jugadores": salas[codigo]["jugadores"],
+        "es_anfitrion": True
+    })
 
 @socketio.on("unirse_sala")
 def handle_unirse_sala(data):
     codigo = data.get("codigo", "").upper()
+    nombre = data.get("nombre", "Invitado").strip() or "Invitado"
     if codigo not in salas:
         emit("error_sala", {"msg": "La sala no existe."})
         return
-    if len(salas[codigo]["jugadores"]) >= 2:
-        emit("error_sala", {"msg": "La sala ya está llena."})
+    if salas[codigo]["iniciada"]:
+        emit("error_sala", {"msg": "La partida ya ha comenzado."})
         return
 
     salas[codigo]["jugadores"].append({
-        "nombre": data.get("nombre", "Jugador 2"),
+        "id": request.sid,
+        "nombre": nombre,
         "aciertos": 0,
         "terminado": False
     })
     join_room(codigo)
-    emit("iniciar_duelo_online", {
+    emit("sala_actualizada", {
         "codigo": codigo,
-        "jugadores": salas[codigo]["jugadores"],
-        "rosco": salas[codigo]["rosco"]
+        "jugadores": salas[codigo]["jugadores"]
     }, room=codigo)
+
+@socketio.on("comenzar_partida_sala")
+def handle_comenzar(data):
+    codigo = data.get("codigo")
+    if codigo in salas:
+        salas[codigo]["iniciada"] = True
+        emit("iniciar_duelo_online", {
+            "codigo": codigo,
+            "jugadores": salas[codigo]["jugadores"],
+            "rosco": salas[codigo]["rosco"],
+            "tiempo": salas[codigo]["tiempo"]
+        }, room=codigo)
 
 @socketio.on("progreso_online")
 def handle_progreso(data):
     codigo = data.get("codigo")
-    idx_jugador = data.get("jugador")
     if codigo in salas:
-        salas[codigo]["jugadores"][idx_jugador]["aciertos"] = data.get("aciertos", 0)
-        salas[codigo]["jugadores"][idx_jugador]["terminado"] = data.get("terminado", False)
-        emit("actualizar_rival", salas[codigo]["jugadores"], room=codigo)
+        for j in salas[codigo]["jugadores"]:
+            if j["id"] == request.sid:
+                j["aciertos"] = data.get("aciertos", 0)
+                j["terminado"] = data.get("terminado", False)
+                break
+        emit("actualizar_ranking", salas[codigo]["jugadores"], room=codigo)
 
 if __name__ == "__main__":
     socketio.run(app, debug=True)
