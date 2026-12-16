@@ -2,144 +2,91 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Léxico - Juego de Definiciones</title>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#0f172a">
+    <script src="https://socket.io"></script>
     <style>
         :root {
-            --bg: #0f172a;
-            --card: #1e293b;
-            --primary: #3b82f6;
-            --primary-hover: #2563eb;
-            --success: #10b981;
-            --danger: #ef4444;
-            --warning: #f59e0b;
-            --text: #f8fafc;
-            --muted: #94a3b8;
+            --bg: #0f172a; --card: #1e293b; --primary: #3b82f6;
+            --primary-hover: #2563eb; --success: #10b981; --danger: #ef4444;
+            --warning: #f59e0b; --text: #f8fafc; --muted: #94a3b8;
         }
         * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
         body {
-            background-color: var(--bg);
-            color: var(--text);
-            margin: 0;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            padding: 20px;
+            background-color: var(--bg); color: var(--text); margin: 0;
+            display: flex; justify-content: center; align-items: center;
+            min-height: 100vh; padding: 15px;
         }
         .container {
-            background: var(--card);
-            max-width: 750px;
-            width: 100%;
-            padding: 30px;
-            border-radius: 16px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.4);
-            text-align: center;
+            background: var(--card); max-width: 750px; width: 100%;
+            padding: 25px; border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.4); text-align: center;
         }
-        h1 { margin-top: 0; font-size: 2rem; letter-spacing: -0.5px; }
-        .subtitle { color: var(--muted); margin-bottom: 30px; }
-        .menu-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 15px;
+        h1 { margin-top: 0; font-size: 1.8rem; }
+        .subtitle { color: var(--muted); margin-bottom: 20px; }
+        .status-pill {
+            display: inline-block; padding: 4px 12px; border-radius: 20px;
+            font-size: 0.8rem; font-weight: bold; margin-bottom: 15px;
         }
+        .online { background: rgba(16, 185, 129, 0.2); color: var(--success); }
+        .offline { background: rgba(245, 158, 11, 0.2); color: var(--warning); }
+        .menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
         .mode-card {
-            background: #0f172a;
-            border: 2px solid #334155;
-            padding: 20px;
-            border-radius: 12px;
-            cursor: pointer;
-            transition: all 0.2s;
+            background: #0f172a; border: 2px solid #334155; padding: 18px;
+            border-radius: 12px; cursor: pointer; transition: all 0.2s;
         }
-        .mode-card:hover { border-color: var(--primary); transform: translateY(-3px); }
-        .mode-card h3 { margin: 0 0 10px 0; color: var(--primary); }
-        .mode-card p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+        .mode-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+        .mode-card h3 { margin: 0 0 8px 0; color: var(--primary); }
+        .mode-card p { margin: 0; font-size: 0.85rem; color: var(--muted); }
         .hidden { display: none !important; }
         .stats-bar {
-            display: flex;
-            justify-content: space-between;
-            background: #0f172a;
-            padding: 12px 20px;
-            border-radius: 10px;
-            margin-bottom: 20px;
-            font-weight: bold;
+            display: flex; justify-content: space-between; align-items: center;
+            background: #0f172a; padding: 10px 15px; border-radius: 10px;
+            margin-bottom: 15px; font-weight: bold; font-size: 0.9rem;
         }
-        .badge { padding: 4px 10px; border-radius: 6px; font-size: 0.9rem; }
+        .badge { padding: 4px 10px; border-radius: 6px; }
         .badge-p1 { background: var(--primary); }
         .badge-p2 { background: #8b5cf6; }
-        .rosco-grid {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: center;
-            gap: 6px;
-            margin-bottom: 25px;
-        }
+        .rosco-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 20px; }
         .letra-circle {
-            width: 34px;
-            height: 34px;
-            border-radius: 50%;
-            background: #334155;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: bold;
-            font-size: 0.9rem;
-            transition: 0.2s;
+            width: 30px; height: 30px; border-radius: 50%; background: #334155;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 0.85rem;
         }
         .letra-activa { border: 2px solid #fff; transform: scale(1.15); background: var(--primary); }
         .letra-ok { background: var(--success); }
         .letra-fail { background: var(--danger); }
         .letra-pasada { background: var(--warning); color: #000; }
         .def-box {
-            background: #0f172a;
-            padding: 25px;
-            border-radius: 12px;
-            margin-bottom: 20px;
-            min-height: 120px;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
+            background: #0f172a; padding: 20px; border-radius: 12px;
+            margin-bottom: 15px; min-height: 110px; display: flex;
+            flex-direction: column; justify-content: center;
         }
-        .hint-text { color: var(--warning); font-size: 0.95rem; margin-bottom: 8px; font-weight: 600; }
-        .definition-text { font-size: 1.2rem; line-height: 1.5; margin: 0; }
+        .hint-text { color: var(--warning); font-size: 0.9rem; margin-bottom: 8px; font-weight: 600; }
+        .definition-text { font-size: 1.1rem; line-height: 1.4; margin: 0; }
         input[type="text"] {
-            width: 100%;
-            padding: 14px;
-            font-size: 1.1rem;
-            border-radius: 8px;
-            border: 2px solid #334155;
-            background: #0f172a;
-            color: white;
-            text-align: center;
-            margin-bottom: 15px;
-            outline: none;
+            width: 100%; padding: 14px; font-size: 1.1rem; border-radius: 8px;
+            border: 2px solid #334155; background: #0f172a; color: white;
+            text-align: center; margin-bottom: 15px; outline: none;
         }
         input[type="text"]:focus { border-color: var(--primary); }
-        .btn-group { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+        .btn-group { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
         button {
-            padding: 12px 22px;
-            font-size: 1rem;
-            font-weight: bold;
-            border: none;
-            border-radius: 8px;
-            cursor: pointer;
-            color: white;
-            transition: 0.2s;
+            padding: 12px 18px; font-size: 0.95rem; font-weight: bold;
+            border: none; border-radius: 8px; cursor: pointer; color: white;
         }
         .btn-primary { background: var(--primary); }
-        .btn-primary:hover { background: var(--primary-hover); }
         .btn-warning { background: var(--warning); color: #000; }
         .btn-danger { background: var(--danger); }
-        .feedback { margin-top: 15px; font-weight: bold; min-height: 24px; }
+        .btn-success { background: var(--success); }
+        .feedback { margin-top: 12px; font-weight: bold; min-height: 22px; }
         .resumen-lista {
-            text-align: left;
-            max-height: 250px;
-            overflow-y: auto;
-            background: #0f172a;
-            padding: 15px;
-            border-radius: 10px;
-            margin: 20px 0;
+            text-align: left; max-height: 220px; overflow-y: auto;
+            background: #0f172a; padding: 15px; border-radius: 10px; margin: 15px 0;
         }
+        .sala-code { font-size: 2.5rem; letter-spacing: 5px; color: var(--warning); font-weight: bold; margin: 15px 0; }
     </style>
 </head>
 <body>
@@ -147,22 +94,51 @@
 <div class="container">
     <!-- PANTALLA 1: MENÚ PRINCIPAL -->
     <div id="screen-menu">
+        <div id="connection-badge" class="status-pill online">🟢 Conectado</div>
         <h1>📖 Desafío del Diccionario</h1>
         <p class="subtitle">Adivina la palabra exacta a partir de su definición</p>
+
+        <button id="btn-install-app" class="btn-success hidden" style="margin-bottom: 20px; width: 100%;">
+            📲 Instalar App en Android
+        </button>
+
         <div class="menu-grid">
             <div class="mode-card" onclick="iniciarSolitario()">
                 <h3>🎯 Solitario Infinito</h3>
-                <p>Definiciones aleatorias sin parar. Usa pistas de letras y acumula puntos.</p>
+                <p>Definiciones sin parar. Funciona incluso sin internet.</p>
             </div>
             <div class="mode-card" onclick="iniciarRosco(false)">
                 <h3>🔤 El Rosco (A-Z)</h3>
-                <p>Una palabra por cada letra del abecedario. Di "Pasapalabra" y vuelve luego.</p>
+                <p>Una palabra por cada letra. Disponible offline.</p>
             </div>
             <div class="mode-card" onclick="iniciarRosco(true)">
-                <h3>⚔️ Duelo 1 vs 1</h3>
-                <p>Compite contra un amigo por turnos. Cada jugador resuelve una ronda de 10 letras.</p>
+                <h3>📱 Duelo Local (1 Dispositivo)</h3>
+                <p>Pasa el móvil a un amigo por turnos. Sin internet.</p>
+            </div>
+            <div class="mode-card" id="card-online" onclick="abrirLobbyOnline()">
+                <h3>🌐 Duelo Online (2 Móviles)</h3>
+                <p>Crea una sala y compite en tiempo real desde otro dispositivo.</p>
             </div>
         </div>
+    </div>
+
+    <!-- PANTALLA LOBBY ONLINE -->
+    <div id="screen-online" class="hidden">
+        <h2>🌐 Multijugador Online</h2>
+        <div id="online-setup">
+            <button class="btn-primary" onclick="crearSalaOnline()" style="width: 100%; margin-bottom: 15px;">
+                Crear Nueva Sala
+            </button>
+            <p style="color: var(--muted);">- O únete con un código -</p>
+            <input type="text" id="input-codigo-sala" placeholder="Ej: A4F9" maxlength="4" style="text-transform: uppercase;">
+            <button class="btn-success" onclick="unirseSalaOnline()" style="width: 100%;">Unirse a Sala</button>
+        </div>
+        <div id="online-waiting" class="hidden">
+            <p>Comparte este código con tu rival:</p>
+            <div id="display-codigo-sala" class="sala-code">----</div>
+            <p class="subtitle">Esperando a que se conecte el Jugador 2...</p>
+        </div>
+        <button class="btn-danger" onclick="volverMenu()" style="margin-top: 20px;">Cancelar</button>
     </div>
 
     <!-- PANTALLA 2: JUEGO ACTIVO -->
@@ -170,6 +146,7 @@
         <div class="stats-bar">
             <span id="stat-turno" class="badge badge-p1">Jugador 1</span>
             <span id="stat-puntos">Aciertos: 0</span>
+            <span id="stat-rival" class="hidden" style="color: #c084fc;">Rival: 0</span>
             <span id="stat-tiempo">Tiempo: --</span>
         </div>
 
@@ -183,10 +160,10 @@
         <input type="text" id="answer-input" placeholder="Escribe la palabra aquí..." autocomplete="off">
 
         <div class="btn-group">
-            <button class="btn-primary" onclick="comprobarRespuesta()">Comprobar (Enter)</button>
-            <button id="btn-pista" class="btn-warning" onclick="pedirPista()">Pista (-5 pts)</button>
+            <button class="btn-primary" onclick="comprobarRespuesta()">Comprobar</button>
+            <button id="btn-pista" class="btn-warning" onclick="pedirPista()">Pista (-5)</button>
             <button id="btn-pasapalabra" class="btn-warning hidden" onclick="pasapalabra()">Pasapalabra</button>
-            <button class="btn-danger" onclick="finalizarPartida()">Rendirse</button>
+            <button class="btn-danger" onclick="finalizarPartida()">Salir</button>
         </div>
 
         <div id="feedback-msg" class="feedback"></div>
@@ -200,19 +177,75 @@
         <button class="btn-primary" onclick="volverMenu()">Volver al Menú Principal</button>
     </div>
 </div>
+
 <script>
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js');
+    }
+
+    let deferredPrompt;
+    window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        document.getElementById('btn-install-app').classList.remove('hidden');
+    });
+
+    document.getElementById('btn-install-app').addEventListener('click', async () => {
+        if (deferredPrompt) {
+            deferredPrompt.prompt();
+            await deferredPrompt.userChoice;
+            deferredPrompt = null;
+            document.getElementById('btn-install-app').classList.add('hidden');
+        }
+    });
+
+    let diccionarioOffline = JSON.parse(localStorage.getItem('lexico_cache') || '[]');
+
+    async function sincronizarDiccionarioOffline() {
+        if (!navigator.onLine) return;
+        try {
+            for (let i = 0; i < 3; i++) {
+                const res = await fetch('/api/rosco');
+                const lote = await res.json();
+                diccionarioOffline = [...diccionarioOffline, ...lote];
+            }
+            const unicas = Array.from(new Map(diccionarioOffline.map(item => [item.palabra, item])).values());
+            localStorage.setItem('lexico_cache', JSON.stringify(unicas.slice(-150)));
+            diccionarioOffline = unicas;
+        } catch (e) {}
+    }
+
+    function actualizarEstadoRed() {
+        const badge = document.getElementById("connection-badge");
+        const cardOnline = document.getElementById("card-online");
+        if (navigator.onLine) {
+            badge.className = "status-pill online";
+            badge.innerText = "🟢 Online (Multijugador activo)";
+            cardOnline.style.opacity = "1";
+        } else {
+            badge.className = "status-pill offline";
+            badge.innerText = "🟠 Modo Sin Internet (Local activo)";
+            cardOnline.style.opacity = "0.5";
+        }
+    }
+    window.addEventListener('online', actualizarEstadoRed);
+    window.addEventListener('offline', actualizarEstadoRed);
+    actualizarEstadoRed();
+    sincronizarDiccionarioOffline();
+
+    let socket = null;
+    let salaActual = "";
+    let soyJugadorIdx = 0;
     let modoActual = "";
     let palabraActual = null;
     let puntos = 0;
     let racha = 0;
     let pistasUsadas = 0;
     let historial = [];
-
     let roscoData = [];
     let indiceRosco = 0;
     let tiempoRestante = 180;
     let timerInterval = null;
-
     let turnoJugador = 1;
     let statsDuelo = { 1: { aciertos: 0, tiempo: 0 }, 2: { aciertos: 0, tiempo: 0 } };
 
@@ -227,7 +260,7 @@
     });
 
     function mostrarPantalla(id) {
-        ["screen-menu", "screen-game", "screen-end"].forEach(s => {
+        ["screen-menu", "screen-online", "screen-game", "screen-end"].forEach(s => {
             document.getElementById(s).classList.add("hidden");
         });
         document.getElementById(id).classList.remove("hidden");
@@ -238,17 +271,126 @@
         mostrarPantalla("screen-menu");
     }
 
-    // --- MODO 1: SOLITARIO ---
+    function abrirLobbyOnline() {
+        if (!navigator.onLine) {
+            alert("Necesitas conexión a internet para jugar online. Puedes usar los modos locales.");
+            return;
+        }
+        if (!socket) {
+            socket = io();
+            configurarEventosSocket();
+        }
+        document.getElementById("online-setup").classList.remove("hidden");
+        document.getElementById("online-waiting").classList.add("hidden");
+        mostrarPantalla("screen-online");
+    }
+
+    function crearSalaOnline() {
+        soyJugadorIdx = 0;
+        socket.emit("crear_sala", { nombre: "Jugador 1" });
+    }
+
+    function unirseSalaOnline() {
+        const codigo = document.getElementById("input-codigo-sala").value.trim().toUpperCase();
+        if (codigo.length !== 4) return alert("Introduce un código de 4 caracteres.");
+        soyJugadorIdx = 1;
+        socket.emit("unirse_sala", { codigo: codigo, nombre: "Jugador 2" });
+    }
+
+    function configurarEventosSocket() {
+        socket.on("sala_creada", (data) => {
+            salaActual = data.codigo;
+            document.getElementById("online-setup").classList.add("hidden");
+            document.getElementById("online-waiting").classList.remove("hidden");
+            document.getElementById("display-codigo-sala").innerText = data.codigo;
+        });
+
+        socket.on("error_sala", (data) => alert(data.msg));
+
+        socket.on("iniciar_duelo_online", (data) => {
+            salaActual = data.codigo;
+            modoActual = "online";
+            roscoData = data.rosco;
+            roscoData.forEach(item => item.estado = "pendiente");
+            iniciarInterfazRoscoOnline();
+        });
+
+        socket.on("actualizar_rival", (jugadores) => {
+            const rivalIdx = soyJugadorIdx === 0 ? 1 : 0;
+            const rival = jugadores[rivalIdx];
+            document.getElementById("stat-rival").innerText = `Rival: ${rival.aciertos} ${rival.terminado ? '🏁' : ''}`;
+        });
+    }
+    function iniciarInterfazRoscoOnline() {
+        mostrarPantalla("screen-game");
+        document.getElementById("rosco-container").classList.remove("hidden");
+        document.getElementById("btn-pista").classList.add("hidden");
+        document.getElementById("btn-pasapalabra").classList.remove("hidden");
+        document.getElementById("stat-rival").classList.remove("hidden");
+        document.getElementById("stat-rival").innerText = "Rival: 0";
+        document.getElementById("feedback-msg").innerText = "";
+
+        indiceRosco = 0;
+        tiempoRestante = 120;
+        const badge = document.getElementById("stat-turno");
+        badge.innerText = `Sala: ${salaActual}`;
+        badge.className = "badge badge-p2";
+
+        dibujarRosco();
+        mostrarLetraActual();
+
+        clearInterval(timerInterval);
+        timerInterval = setInterval(() => {
+            tiempoRestante--;
+            document.getElementById("stat-tiempo").innerText = `⏱️ ${tiempoRestante}s`;
+            if (tiempoRestante <= 0) {
+                clearInterval(timerInterval);
+                finalizarTurnoRosco();
+            }
+        }, 1000);
+    }
+
+    async function obtenerPalabraAleatoria() {
+        if (navigator.onLine) {
+            try {
+                const res = await fetch("/api/aleatoria");
+                return await res.json();
+            } catch (e) {}
+        }
+        return diccionarioOffline[Math.floor(Math.random() * diccionarioOffline.length)];
+    }
+
+    async function obtenerRosco() {
+        if (navigator.onLine) {
+            try {
+                const res = await fetch("/api/rosco");
+                return await res.json();
+            } catch (e) {}
+        }
+        const letras = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("");
+        let roscoLocal = [];
+        letras.forEach(l => {
+            const candidatas = diccionarioOffline.filter(p => normalizar(p.palabra)[0].toUpperCase() === l);
+            if (candidatas.length > 0) {
+                const elegida = candidatas[Math.floor(Math.random() * candidatas.length)];
+                roscoLocal.push({ letra: l, palabra: elegida.palabra, definicion: elegida.definicion });
+            }
+        });
+        return roscoLocal;
+    }
+
     async function iniciarSolitario() {
+        if (!navigator.onLine && diccionarioOffline.length === 0) {
+            return alert("Conéctate a internet una primera vez para descargar palabras offline.");
+        }
         modoActual = "solitario";
-        puntos = 0;
-        racha = 0;
-        historial = [];
+        puntos = 0; racha = 0; historial = [];
         mostrarPantalla("screen-game");
         document.getElementById("rosco-container").classList.add("hidden");
+        document.getElementById("stat-rival").classList.add("hidden");
         document.getElementById("btn-pista").classList.remove("hidden");
         document.getElementById("btn-pasapalabra").classList.add("hidden");
-        document.getElementById("stat-turno").innerText = "Modo Solitario";
+        document.getElementById("stat-turno").innerText = "Solitario";
         actualizarMarcadorSolitario();
         await cargarSiguienteAleatoria();
     }
@@ -259,9 +401,7 @@
         document.getElementById("answer-input").value = "";
         document.getElementById("answer-input").focus();
 
-        const res = await fetch("/api/aleatoria");
-        palabraActual = await res.json();
-
+        palabraActual = await obtenerPalabraAleatoria();
         document.getElementById("hint-label").innerText =
             `Empieza por "${palabraActual.palabra[0].toUpperCase()}" • ${palabraActual.palabra.length} letras`;
         document.getElementById("definition-text").innerText = palabraActual.definicion;
@@ -272,7 +412,6 @@
         pistasUsadas++;
         puntos = Math.max(0, puntos - 5);
         actualizarMarcadorSolitario();
-
         let pistaStr = "";
         for (let i = 0; i < palabraActual.palabra.length; i++) {
             pistaStr += (i <= pistasUsadas) ? palabraActual.palabra[i].toUpperCase() + " " : "_ ";
@@ -285,8 +424,10 @@
         document.getElementById("stat-tiempo").innerText = `Racha: ${racha} 🔥`;
     }
 
-    // --- MODO 2 Y 3: ROSCO Y DUELO ---
     async function iniciarRosco(esDuelo) {
+        if (!navigator.onLine && diccionarioOffline.length === 0) {
+            return alert("Conéctate a internet una primera vez para descargar palabras offline.");
+        }
         modoActual = esDuelo ? "duelo" : "rosco";
         if (esDuelo) {
             turnoJugador = 1;
@@ -298,13 +439,12 @@
     async function prepararTurnoRosco() {
         mostrarPantalla("screen-game");
         document.getElementById("rosco-container").classList.remove("hidden");
+        document.getElementById("stat-rival").classList.add("hidden");
         document.getElementById("btn-pista").classList.add("hidden");
         document.getElementById("btn-pasapalabra").classList.remove("hidden");
         document.getElementById("feedback-msg").innerText = "";
 
-        const res = await fetch("/api/rosco");
-        let fullRosco = await res.json();
-
+        let fullRosco = await obtenerRosco();
         roscoData = (modoActual === "duelo") ? fullRosco.slice(0, 10) : fullRosco;
         roscoData.forEach(item => item.estado = "pendiente");
 
@@ -387,28 +527,19 @@
         const fb = document.getElementById("feedback-msg");
 
         if (modoActual === "solitario") {
-            const correctaNorm = normalizar(palabraActual.palabra);
-            const acerto = (respNorm === correctaNorm);
-
-            historial.push({
-                palabra: palabraActual.palabra,
-                definicion: palabraActual.definicion,
-                acerto: acerto
-            });
-
+            const acerto = (respNorm === normalizar(palabraActual.palabra));
+            historial.push({ palabra: palabraActual.palabra, definicion: palabraActual.definicion, acerto });
             if (acerto) {
-                puntos += 10;
-                racha++;
+                puntos += 10; racha++;
                 fb.style.color = "var(--success)";
                 fb.innerText = `✅ ¡Correcto! Era "${palabraActual.palabra}"`;
             } else {
                 racha = 0;
                 fb.style.color = "var(--danger)";
-                fb.innerText = `❌ Incorrecto. La palabra era "${palabraActual.palabra}"`;
+                fb.innerText = `❌ Incorrecto. Era "${palabraActual.palabra}"`;
             }
             actualizarMarcadorSolitario();
-            setTimeout(cargarSiguienteAleatoria, 1300);
-
+            setTimeout(cargarSiguienteAleatoria, 1200);
         } else {
             const item = roscoData[indiceRosco];
             if (respNorm === normalizar(item.palabra)) {
@@ -420,6 +551,13 @@
                 fb.style.color = "var(--danger)";
                 fb.innerText = `❌ Fallo. Era "${item.palabra}"`;
             }
+
+            if (modoActual === "online") {
+                const aciertos = roscoData.filter(x => x.estado === "ok").length;
+                socket.emit("progreso_online", {
+                    codigo: salaActual, jugador: soyJugadorIdx, aciertos: aciertos, terminado: false
+                });
+            }
             avanzarRosco();
         }
     }
@@ -427,29 +565,31 @@
     function finalizarTurnoRosco() {
         const aciertos = roscoData.filter(x => x.estado === "ok").length;
 
+        if (modoActual === "online") {
+            socket.emit("progreso_online", {
+                codigo: salaActual, jugador: soyJugadorIdx, aciertos: aciertos, terminado: true
+            });
+        }
+
         if (modoActual === "duelo" && turnoJugador === 1) {
-            statsDuelo[1] = { aciertos: aciertos, tiempo: tiempoRestante };
-            alert(`¡Fin del turno del Jugador 1! Aciertos: ${aciertos}.\nPasa el dispositivo al Jugador 2.`);
+            statsDuelo[1] = { aciertos, tiempo: tiempoRestante };
+            alert(`¡Fin del turno del Jugador 1! Aciertos: ${aciertos}.\nPasa el móvil al Jugador 2.`);
             turnoJugador = 2;
             prepararTurnoRosco();
             return;
         }
-
         if (modoActual === "duelo" && turnoJugador === 2) {
-            statsDuelo[2] = { aciertos: aciertos, tiempo: tiempoRestante };
+            statsDuelo[2] = { aciertos, tiempo: tiempoRestante };
             mostrarFinalDuelo();
             return;
         }
-
         finalizarPartida();
     }
 
     function mostrarFinalDuelo() {
         mostrarPantalla("screen-end");
-        const p1 = statsDuelo[1];
-        const p2 = statsDuelo[2];
+        const p1 = statsDuelo[1], p2 = statsDuelo[2];
         let ganador = "🤝 ¡Empate técnico!";
-
         if (p1.aciertos > p2.aciertos || (p1.aciertos === p2.aciertos && p1.tiempo > p2.tiempo)) {
             ganador = "🏆 ¡Gana el Jugador 1!";
         } else if (p2.aciertos > p1.aciertos || (p2.aciertos === p1.aciertos && p2.tiempo > p1.tiempo)) {
@@ -457,13 +597,11 @@
         }
 
         document.getElementById("end-title").innerText = ganador;
-        document.getElementById("end-summary").innerText =
-            `Jugador 1: ${p1.aciertos} aciertos (${p1.tiempo}s sobrantes) | Jugador 2: ${p2.aciertos} aciertos (${p2.tiempo}s sobrantes)`;
-        document.getElementById("end-details").innerHTML =
-            "¡Gran duelo! Pulsa el botón inferior para jugar la revancha.";
+        document.getElementById("end-summary").innerText = `J1: ${p1.aciertos} aciertos (${p1.tiempo}s) | J2: ${p2.aciertos} aciertos (${p2.tiempo}s)`;
+        document.getElementById("end-details").innerHTML = "¡Gran duelo local!";
     }
 
-      function finalizarPartida() {
+    function finalizarPartida() {
         clearInterval(timerInterval);
         mostrarPantalla("screen-end");
         const detalles = document.getElementById("end-details");
@@ -477,7 +615,7 @@
             });
         } else {
             const aciertos = roscoData.filter(x => x.estado === "ok").length;
-            document.getElementById("end-title").innerText = "¡Rosco Completado!";
+            document.getElementById("end-title").innerText = modoActual === "online" ? "¡Duelo Online Terminado!" : "¡Rosco Completado!";
             document.getElementById("end-summary").innerText = `Has acertado ${aciertos} de ${roscoData.length} palabras.`;
             roscoData.forEach(item => {
                 const icon = item.estado === "ok" ? "✅" : "❌";
@@ -488,4 +626,3 @@
 </script>
 </body>
 </html>
-
