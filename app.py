@@ -67,7 +67,6 @@ def crear_lista_rosco(cantidad=27, nivel="medio"):
         if inicial in por_letra:
             por_letra[inicial].append(item)
 
-    # Mezclamos el orden de selección para que los 2-3 participios/gerundios caigan en letras al azar y no siempre en la A, B, C
     letras_mezcladas = ABECEDARIO[:]
     random.shuffle(letras_mezcladas)
 
@@ -81,7 +80,6 @@ def crear_lista_rosco(cantidad=27, nivel="medio"):
             candidatas = [x for x in DICCIONARIO_COMPLETO if quitar_tildes(x["palabra"])[0] == letra]
 
         if candidatas:
-            # Si ya alcanzamos el límite de 2 participios/gerundios, filtramos las que no lo sean
             if derivadas_usadas >= max_derivadas:
                 no_derivadas = [c for c in candidatas if not c.get("es_derivada")]
                 if no_derivadas:
@@ -97,7 +95,6 @@ def crear_lista_rosco(cantidad=27, nivel="medio"):
                 "definicion": elegida["definicion"]
             }
 
-    # Devolvemos el Rosco ordenado alfabéticamente de la A a la Z
     rosco = [seleccion_por_letra[l] for l in ABECEDARIO if l in seleccion_por_letra]
     return rosco[:cantidad]
 
@@ -125,7 +122,22 @@ def generar_rosco():
     nivel = request.args.get("nivel", "medio")
     return jsonify(crear_lista_rosco(27, nivel))
 
-# --- SALAS MULTIJUGADOR SIN LÍMITE DE JUGADORES ---
+# Paquete de palabras etiquetadas por nivel para jugar SIN INTERNET
+@app.route("/api/paquete-offline")
+def paquete_offline():
+    paquete = []
+    for niv in ("facil", "medio", "dificil"):
+        muestra = random.sample(filtrar_diccionario(niv), min(60, len(filtrar_diccionario(niv))))
+        for item in muestra:
+            paquete.append({
+                "palabra": item["palabra"],
+                "definicion": item["definicion"],
+                "nivel": niv,
+                "es_derivada": item.get("es_derivada", False)
+            })
+    return jsonify(paquete)
+
+# --- SALAS MULTIJUGADOR ONLINE ---
 @socketio.on("crear_sala")
 def handle_crear_sala(data):
     codigo = ''.join(random.choices(string.ascii_uppercase + string.digits, k=4))
