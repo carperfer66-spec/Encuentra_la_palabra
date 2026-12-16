@@ -25,13 +25,19 @@
             box-shadow: 0 10px 30px rgba(0,0,0,0.4); text-align: center;
         }
         h1 { margin-top: 0; font-size: 1.8rem; }
-        .subtitle { color: var(--muted); margin-bottom: 20px; }
+        .subtitle { color: var(--muted); margin-bottom: 15px; }
         .status-pill {
             display: inline-block; padding: 4px 12px; border-radius: 20px;
-            font-size: 0.8rem; font-weight: bold; margin-bottom: 15px;
+            font-size: 0.8rem; font-weight: bold; margin-bottom: 12px;
         }
         .online { background: rgba(16, 185, 129, 0.2); color: var(--success); }
         .offline { background: rgba(245, 158, 11, 0.2); color: var(--warning); }
+        .nivel-box { margin-bottom: 20px; }
+        .nivel-select {
+            padding: 10px 14px; border-radius: 8px; background: #0f172a;
+            color: white; border: 2px solid var(--primary); font-size: 0.95rem;
+            font-weight: bold; width: 100%; max-width: 320px;
+        }
         .menu-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
         .mode-card {
             background: #0f172a; border: 2px solid #334155; padding: 18px;
@@ -44,12 +50,14 @@
         .stats-bar {
             display: flex; justify-content: space-between; align-items: center;
             background: #0f172a; padding: 10px 15px; border-radius: 10px;
-            margin-bottom: 15px; font-weight: bold; font-size: 0.9rem;
+            margin-bottom: 12px; font-weight: bold; font-size: 0.9rem;
         }
         .badge { padding: 4px 10px; border-radius: 6px; }
         .badge-p1 { background: var(--primary); }
         .badge-p2 { background: #8b5cf6; }
-        .rosco-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 20px; }
+        .voice-bar { display: flex; justify-content: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+        .voice-btn { background: #334155; font-size: 0.85rem; padding: 8px 14px; }
+        .rosco-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 15px; }
         .letra-circle {
             width: 30px; height: 30px; border-radius: 50%; background: #334155;
             display: flex; align-items: center; justify-content: center;
@@ -62,7 +70,7 @@
         .def-box {
             background: #0f172a; padding: 20px; border-radius: 12px;
             margin-bottom: 15px; min-height: 110px; display: flex;
-            flex-direction: column; justify-content: center;
+            flex-direction: column; justify-content: center; cursor: pointer;
         }
         .hint-text { color: var(--warning); font-size: 0.9rem; margin-bottom: 8px; font-weight: 600; }
         .definition-text { font-size: 1.1rem; line-height: 1.4; margin: 0; }
@@ -98,9 +106,17 @@
         <h1>📖 Desafío del Diccionario</h1>
         <p class="subtitle">Adivina la palabra exacta a partir de su definición</p>
 
-        <button id="btn-install-app" class="btn-success hidden" style="margin-bottom: 20px; width: 100%;">
+        <button id="btn-install-app" class="btn-success hidden" style="margin-bottom: 15px; width: 100%;">
             📲 Instalar App en Android
         </button>
+
+        <div class="nivel-box">
+            <select id="select-nivel" class="nivel-select">
+                <option value="facil">🟢 Nivel Fácil (Palabras cortas)</option>
+                <option value="medio" selected>🟡 Nivel Medio (Vocabulario general)</option>
+                <option value="dificil">🔴 Nivel Difícil (Diccionario completo)</option>
+            </select>
+        </div>
 
         <div class="menu-grid">
             <div class="mode-card" onclick="iniciarSolitario()">
@@ -150,14 +166,23 @@
             <span id="stat-tiempo">Tiempo: --</span>
         </div>
 
+        <div class="voice-bar">
+            <button type="button" id="toggle-tts" class="voice-btn" onclick="alternarLectura()">
+                🔇 Leer definición: OFF
+            </button>
+            <button type="button" id="toggle-stt" class="voice-btn" onclick="alternarMicro()">
+                🎙️ Responder voz: OFF
+            </button>
+        </div>
+
         <div id="rosco-container" class="rosco-grid hidden"></div>
 
-        <div class="def-box">
+        <div class="def-box" onclick="if(lecturaActiva) leerDefinicion()">
             <div id="hint-label" class="hint-text"></div>
             <p id="definition-text" class="definition-text">Cargando definición...</p>
         </div>
 
-        <input type="text" id="answer-input" placeholder="Escribe la palabra aquí..." autocomplete="off">
+        <input type="text" id="answer-input" placeholder="Escribe o di la palabra..." autocomplete="off">
 
         <div class="btn-group">
             <button class="btn-primary" onclick="comprobarRespuesta()">Comprobar</button>
@@ -177,7 +202,6 @@
         <button class="btn-primary" onclick="volverMenu()">Volver al Menú Principal</button>
     </div>
 </div>
-
 <script>
     if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js');
@@ -205,7 +229,7 @@
         if (!navigator.onLine) return;
         try {
             for (let i = 0; i < 3; i++) {
-                const res = await fetch('/api/rosco');
+                const res = await fetch('/api/rosco?nivel=medio');
                 const lote = await res.json();
                 diccionarioOffline = [...diccionarioOffline, ...lote];
             }
@@ -233,21 +257,111 @@
     actualizarEstadoRed();
     sincronizarDiccionarioOffline();
 
-    let socket = null;
-    let salaActual = "";
-    let soyJugadorIdx = 0;
-    let modoActual = "";
-    let palabraActual = null;
-    let puntos = 0;
-    let racha = 0;
-    let pistasUsadas = 0;
-    let historial = [];
-    let roscoData = [];
-    let indiceRosco = 0;
-    let tiempoRestante = 180;
-    let timerInterval = null;
-    let turnoJugador = 1;
-    let statsDuelo = { 1: { aciertos: 0, tiempo: 0 }, 2: { aciertos: 0, tiempo: 0 } };
+    // --- INTERRUPTORES DE VOZ (APAGADOS POR DEFECTO) ---
+    let lecturaActiva = false;
+    let microActivo = false;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let reconocimiento = null;
+
+    if (SpeechRecognition) {
+        reconocimiento = new SpeechRecognition();
+        reconocimiento.lang = 'es-ES';
+        reconocimiento.interimResults = false;
+        reconocimiento.maxAlternatives = 1;
+
+        reconocimiento.onstart = () => {
+            document.getElementById("toggle-stt").innerText = "🔴 Escuchando...";
+        };
+
+        reconocimiento.onresult = (event) => {
+            let texto = event.results[0][0].transcript.trim();
+            texto = texto.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()¿?¡!]/g, "");
+
+            if (normalizar(texto) === "pasapalabra") {
+                if (!document.getElementById("btn-pasapalabra").classList.contains("hidden")) {
+                    pasapalabra();
+                }
+                return;
+            }
+            document.getElementById("answer-input").value = texto;
+            comprobarRespuesta();
+        };
+
+        reconocimiento.onerror = () => {
+            if (microActivo) document.getElementById("toggle-stt").innerText = "🎤 Responder voz: ON";
+        };
+
+        reconocimiento.onend = () => {
+            if (microActivo) document.getElementById("toggle-stt").innerText = "🎤 Responder voz: ON";
+        };
+    }
+
+    function alternarLectura() {
+        lecturaActiva = !lecturaActiva;
+        const btn = document.getElementById("toggle-tts");
+        if (lecturaActiva) {
+            btn.innerText = "🔊 Leer definición: ON";
+            btn.style.background = "var(--primary)";
+            leerDefinicion();
+        } else {
+            btn.innerText = "🔇 Leer definición: OFF";
+            btn.style.background = "#334155";
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        }
+    }
+
+    function alternarMicro() {
+        if (!reconocimiento) {
+            alert("Tu navegador no soporta reconocimiento de voz. Usa Chrome en Android.");
+            return;
+        }
+        microActivo = !microActivo;
+        const btn = document.getElementById("toggle-stt");
+        if (microActivo) {
+            btn.innerText = "🎤 Responder voz: ON";
+            btn.style.background = "var(--success)";
+            activarEscucha();
+        } else {
+            btn.innerText = "🎙️ Responder voz: OFF";
+            btn.style.background = "#334155";
+            try { reconocimiento.stop(); } catch (e) {}
+        }
+    }
+
+    function leerDefinicion() {
+        if (!lecturaActiva || !('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        try { if (reconocimiento) reconocimiento.stop(); } catch (e) {}
+
+        const pista = document.getElementById("hint-label").innerText;
+        const definicion = document.getElementById("definition-text").innerText;
+        const locucion = new SpeechSynthesisUtterance(`${pista}. ${definicion}`);
+        locucion.lang = 'es-ES';
+        locucion.rate = 1.05;
+
+        locucion.onend = () => {
+            if (microActivo) activarEscucha();
+        };
+        window.speechSynthesis.speak(locucion);
+    }
+
+    function activarEscucha() {
+        if (!microActivo || !reconocimiento) return;
+        if ('speechSynthesis' in window && window.speechSynthesis.speaking) return;
+        try { reconocimiento.start(); } catch (e) {}
+    }
+
+    function detenerTodoSonido() {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+        try { if (reconocimiento) reconocimiento.stop(); } catch (e) {}
+    }
+
+    // --- VARIABLES DE JUEGO ---
+    let socket = null, salaActual = "", soyJugadorIdx = 0, modoActual = "";
+    let palabraActual = null, puntos = 0, racha = 0, pistasUsadas = 0, historial = [];
+    let roscoData = [], indiceRosco = 0, tiempoRestante = 180, timerInterval = null;
+    let turnoJugador = 1, statsDuelo = { 1: { aciertos: 0, tiempo: 0 }, 2: { aciertos: 0, tiempo: 0 } };
 
     function normalizar(str) {
         return str.trim().toLowerCase()
@@ -268,14 +382,12 @@
 
     function volverMenu() {
         clearInterval(timerInterval);
+        detenerTodoSonido();
         mostrarPantalla("screen-menu");
     }
 
     function abrirLobbyOnline() {
-        if (!navigator.onLine) {
-            alert("Necesitas conexión a internet para jugar online. Puedes usar los modos locales.");
-            return;
-        }
+        if (!navigator.onLine) return alert("Necesitas internet para jugar online.");
         if (!socket) {
             socket = io();
             configurarEventosSocket();
@@ -287,7 +399,8 @@
 
     function crearSalaOnline() {
         soyJugadorIdx = 0;
-        socket.emit("crear_sala", { nombre: "Jugador 1" });
+        const nivel = document.getElementById("select-nivel").value;
+        socket.emit("crear_sala", { nombre: "Jugador 1", nivel: nivel });
     }
 
     function unirseSalaOnline() {
@@ -304,9 +417,7 @@
             document.getElementById("online-waiting").classList.remove("hidden");
             document.getElementById("display-codigo-sala").innerText = data.codigo;
         });
-
         socket.on("error_sala", (data) => alert(data.msg));
-
         socket.on("iniciar_duelo_online", (data) => {
             salaActual = data.codigo;
             modoActual = "online";
@@ -314,10 +425,8 @@
             roscoData.forEach(item => item.estado = "pendiente");
             iniciarInterfazRoscoOnline();
         });
-
         socket.on("actualizar_rival", (jugadores) => {
-            const rivalIdx = soyJugadorIdx === 0 ? 1 : 0;
-            const rival = jugadores[rivalIdx];
+            const rival = jugadores[soyJugadorIdx === 0 ? 1 : 0];
             document.getElementById("stat-rival").innerText = `Rival: ${rival.aciertos} ${rival.terminado ? '🏁' : ''}`;
         });
     }
@@ -351,9 +460,10 @@
     }
 
     async function obtenerPalabraAleatoria() {
+        const nivel = document.getElementById("select-nivel").value;
         if (navigator.onLine) {
             try {
-                const res = await fetch("/api/aleatoria");
+                const res = await fetch(`/api/aleatoria?nivel=${nivel}`);
                 return await res.json();
             } catch (e) {}
         }
@@ -361,9 +471,10 @@
     }
 
     async function obtenerRosco() {
+        const nivel = document.getElementById("select-nivel").value;
         if (navigator.onLine) {
             try {
-                const res = await fetch("/api/rosco");
+                const res = await fetch(`/api/rosco?nivel=${nivel}`);
                 return await res.json();
             } catch (e) {}
         }
@@ -405,6 +516,9 @@
         document.getElementById("hint-label").innerText =
             `Empieza por "${palabraActual.palabra[0].toUpperCase()}" • ${palabraActual.palabra.length} letras`;
         document.getElementById("definition-text").innerText = palabraActual.definicion;
+
+        if (lecturaActiva) leerDefinicion();
+        else if (microActivo) activarEscucha();
     }
 
     function pedirPista() {
@@ -473,7 +587,6 @@
             }
         }, 1000);
     }
-
     function dibujarRosco() {
         const cont = document.getElementById("rosco-container");
         cont.innerHTML = "";
@@ -498,6 +611,9 @@
         document.getElementById("answer-input").value = "";
         document.getElementById("answer-input").focus();
         dibujarRosco();
+
+        if (lecturaActiva) leerDefinicion();
+        else if (microActivo) activarEscucha();
     }
 
     function avanzarRosco() {
@@ -523,6 +639,7 @@
         const input = document.getElementById("answer-input").value;
         if (!input.trim()) return;
 
+        detenerTodoSonido();
         const respNorm = normalizar(input);
         const fb = document.getElementById("feedback-msg");
 
@@ -539,7 +656,7 @@
                 fb.innerText = `❌ Incorrecto. Era "${palabraActual.palabra}"`;
             }
             actualizarMarcadorSolitario();
-            setTimeout(cargarSiguienteAleatoria, 1200);
+            setTimeout(cargarSiguienteAleatoria, 1300);
         } else {
             const item = roscoData[indiceRosco];
             if (respNorm === normalizar(item.palabra)) {
@@ -563,6 +680,7 @@
     }
 
     function finalizarTurnoRosco() {
+        detenerTodoSonido();
         const aciertos = roscoData.filter(x => x.estado === "ok").length;
 
         if (modoActual === "online") {
@@ -603,6 +721,7 @@
 
     function finalizarPartida() {
         clearInterval(timerInterval);
+        detenerTodoSonido();
         mostrarPantalla("screen-end");
         const detalles = document.getElementById("end-details");
         detalles.innerHTML = "";
