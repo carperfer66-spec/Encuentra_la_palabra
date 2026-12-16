@@ -6,7 +6,7 @@
     <title>Léxico - Juego de Definiciones</title>
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0f172a">
-    <script src="https://socket.io"></script>
+   <script src="https://socket.io"></script>
     <style>
         :root {
             --bg: #0f172a; --card: #1e293b; --primary: #3b82f6;
@@ -437,37 +437,49 @@
         }
     }
 
+    let cargandoDueloLocal = false;
+
     async function comenzarDueloLocal() {
-        const num = parseInt(document.getElementById("select-num-locales").value);
-        const segundosElegidos = parseInt(document.getElementById("select-tiempo").value);
-        jugadoresLocales = [];
+        if (cargandoDueloLocal) return;
+        cargandoDueloLocal = true;
 
-        for (let i = 1; i <= num; i++) {
-            const nombre = document.getElementById(`local-name-${i}`).value.trim() || `Jugador ${i}`;
-            const fullRosco = await obtenerRosco();
-            // Cada jugador tiene su propio rosco de 12 letras del nivel seleccionado
-            const suRosco = fullRosco.slice(0, 12);
-            suRosco.forEach(item => item.estado = "pendiente");
-            jugadoresLocales.push({
-                nombre: nombre,
-                rosco: suRosco,
-                indice: 0,
-                tiempo: segundosElegidos,
-                terminado: false
-            });
+        try {
+            const num = parseInt(document.getElementById("select-num-locales").value, 10);
+            const segundosElegidos = parseInt(document.getElementById("select-tiempo").value, 10);
+            const nuevosJugadores = [];
+
+            for (let i = 1; i <= num; i++) {
+                const inputNombre = document.getElementById(`local-name-${i}`);
+                const nombre = inputNombre ? (inputNombre.value.trim() || `Jugador ${i}`) : `Jugador ${i}`;
+                const fullRosco = await obtenerRosco();
+                const suRosco = fullRosco.slice(0, 12);
+                suRosco.forEach(item => item.estado = "pendiente");
+                nuevosJugadores.push({
+                    nombre: nombre,
+                    rosco: suRosco,
+                    indice: 0,
+                    tiempo: segundosElegidos,
+                    terminado: false
+                });
+            }
+
+            jugadoresLocales = nuevosJugadores;
+            modoActual = "duelo_local";
+            turnoLocalIdx = 0;
+
+            mostrarPantalla("screen-game");
+            document.getElementById("rosco-container").classList.remove("hidden");
+            document.getElementById("online-ranking-bar").classList.remove("hidden");
+            document.getElementById("btn-pista").classList.add("hidden");
+            document.getElementById("btn-pasapalabra").classList.remove("hidden");
+
+            pintarMarcadorLocal();
+            mostrarAvisoCambioTurno("🎮 Inicio de partida", `Comienza ${jugadoresLocales[0].nombre}. Pulsa el botón cuando tengas el móvil.`);
+        } finally {
+            cargandoDueloLocal = false;
         }
-
-        modoActual = "duelo_local";
-        turnoLocalIdx = 0;
-        mostrarPantalla("screen-game");
-        document.getElementById("rosco-container").classList.remove("hidden");
-        document.getElementById("online-ranking-bar").classList.remove("hidden");
-        document.getElementById("btn-pista").classList.add("hidden");
-        document.getElementById("btn-pasapalabra").classList.remove("hidden");
-
-        pintarMarcadorLocal();
-        mostrarAvisoCambioTurno("🎮 Inicio de partida", `Comienza ${jugadoresLocales[0].nombre}. Pulsa el botón cuando tengas el móvil.`);
     }
+
 
     function pintarMarcadorLocal() {
         const bar = document.getElementById("online-ranking-bar");
