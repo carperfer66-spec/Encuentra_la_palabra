@@ -28,17 +28,10 @@ def es_forma_verbal_derivada(palabra, definicion):
     return False
 
 for item in DICCIONARIO_COMPLETO:
-    palabra = item["palabra"]
-    definicion = item["definicion"]
-    es_tecnica = any(marca in definicion.lower() for marca in MARCAS_TECNICAS)
-    item["es_derivada"] = es_forma_verbal_derivada(palabra, definicion)
-
-    if len(palabra) <= 6 and not es_tecnica:
-        item["nivel"] = "facil"
-    elif len(palabra) <= 9 and not es_tecnica:
-        item["nivel"] = "medio"
-    else:
+    item["es_derivada"] = es_forma_verbal_derivada(item["palabra"], item["definicion"])
+    if "nivel" not in item:
         item["nivel"] = "dificil"
+
 
 ABECEDARIO = list("ABCDEFGHIJKLMNÑOPQRSTUVWXYZ")
 
