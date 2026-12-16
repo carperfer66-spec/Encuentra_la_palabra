@@ -20,10 +20,8 @@ TERMINACIONES_VERBALES = ("ando", "endo", "iendo", "yendo", "ado", "ada", "ados"
 def es_forma_verbal_derivada(palabra, definicion):
     p = palabra.lower()
     d = definicion.lower()
-    # Si la definición empieza indicando que es participio o gerundio
     if d.startswith(("part.", "ger.", "participio", "gerundio")):
         return True
-    # Si acaba en -ando/-endo/-ado/-ido y su definición describe una acción verbal ("que ...", "dicho de...")
     if p.endswith(TERMINACIONES_VERBALES) and len(p) > 5:
         if any(marca in d[:35] for marca in ("part.", "ger.", "acción", "efecto", "dicho de", "que ")):
             return True
@@ -33,11 +31,11 @@ for item in DICCIONARIO_COMPLETO:
     palabra = item["palabra"]
     definicion = item["definicion"]
     es_tecnica = any(marca in definicion.lower() for marca in MARCAS_TECNICAS)
-    es_derivada = es_forma_verbal_derivada(palabra, definicion)
+    item["es_derivada"] = es_forma_verbal_derivada(palabra, definicion)
 
-    if len(palabra) <= 6 and not es_tecnica and not es_derivada:
+    if len(palabra) <= 6 and not es_tecnica:
         item["nivel"] = "facil"
-    elif len(palabra) <= 9 and not es_tecnica and not es_derivada:
+    elif len(palabra) <= 9 and not es_tecnica:
         item["nivel"] = "medio"
     else:
         item["nivel"] = "dificil"
@@ -69,18 +67,38 @@ def crear_lista_rosco(cantidad=27, nivel="medio"):
         if inicial in por_letra:
             por_letra[inicial].append(item)
 
-    rosco = []
-    for letra in ABECEDARIO:
+    # Mezclamos el orden de selección para que los 2-3 participios/gerundios caigan en letras al azar y no siempre en la A, B, C
+    letras_mezcladas = ABECEDARIO[:]
+    random.shuffle(letras_mezcladas)
+
+    max_derivadas = 2 if nivel in ("facil", "medio") else 27
+    derivadas_usadas = 0
+    seleccion_por_letra = {}
+
+    for letra in letras_mezcladas:
         candidatas = por_letra.get(letra, [])
         if not candidatas:
             candidatas = [x for x in DICCIONARIO_COMPLETO if quitar_tildes(x["palabra"])[0] == letra]
+
         if candidatas:
+            # Si ya alcanzamos el límite de 2 participios/gerundios, filtramos las que no lo sean
+            if derivadas_usadas >= max_derivadas:
+                no_derivadas = [c for c in candidatas if not c.get("es_derivada")]
+                if no_derivadas:
+                    candidatas = no_derivadas
+
             elegida = random.choice(candidatas)
-            rosco.append({
+            if elegida.get("es_derivada"):
+                derivadas_usadas += 1
+
+            seleccion_por_letra[letra] = {
                 "letra": letra,
                 "palabra": elegida["palabra"],
                 "definicion": elegida["definicion"]
-            })
+            }
+
+    # Devolvemos el Rosco ordenado alfabéticamente de la A a la Z
+    rosco = [seleccion_por_letra[l] for l in ABECEDARIO if l in seleccion_por_letra]
     return rosco[:cantidad]
 
 salas = {}
