@@ -6,7 +6,12 @@
     <title>Léxico - Juego de Definiciones</title>
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#0f172a">
-   <script src="https://socket.io"></script>
+      <script>
+        const s = document.createElement('script');
+        s.src = 'https://cdn.' + 'socket.io/4.7.5/socket.io.min.js';
+        document.head.appendChild(s);
+    </script>
+
     <style>
         :root {
             --bg: #0f172a; --card: #1e293b; --primary: #3b82f6;
@@ -439,20 +444,32 @@
 
     let cargandoDueloLocal = false;
 
+       let cargandoDueloLocal = false;
+
     async function comenzarDueloLocal() {
         if (cargandoDueloLocal) return;
         cargandoDueloLocal = true;
 
+        const btnEmpezar = document.querySelector("#screen-local-setup .btn-success");
+        const textoOriginal = btnEmpezar.innerText;
+        btnEmpezar.innerText = "⏳ Preparando Roscos...";
+
         try {
             const num = parseInt(document.getElementById("select-num-locales").value, 10);
             const segundosElegidos = parseInt(document.getElementById("select-tiempo").value, 10);
-            const nuevosJugadores = [];
 
+            // Descargamos todos los roscos en paralelo a la vez (mucho más rápido)
+            const promesasRoscos = [];
+            for (let i = 1; i <= num; i++) {
+                promesasRoscos.push(obtenerRosco());
+            }
+            const todosLosRoscos = await Promise.all(promesasRoscos);
+
+            const nuevosJugadores = [];
             for (let i = 1; i <= num; i++) {
                 const inputNombre = document.getElementById(`local-name-${i}`);
                 const nombre = inputNombre ? (inputNombre.value.trim() || `Jugador ${i}`) : `Jugador ${i}`;
-                const fullRosco = await obtenerRosco();
-                const suRosco = fullRosco.slice(0, 12);
+                const suRosco = todosLosRoscos[i - 1]; // Rosco completo A-Z (sin recortar a 12)
                 suRosco.forEach(item => item.estado = "pendiente");
                 nuevosJugadores.push({
                     nombre: nombre,
@@ -477,8 +494,10 @@
             mostrarAvisoCambioTurno("🎮 Inicio de partida", `Comienza ${jugadoresLocales[0].nombre}. Pulsa el botón cuando tengas el móvil.`);
         } finally {
             cargandoDueloLocal = false;
+            btnEmpezar.innerText = textoOriginal;
         }
     }
+
 
 
     function pintarMarcadorLocal() {
