@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lexico-offline-v1';
+const CACHE_NAME = 'lexico-offline-v2';
 const URLS_TO_CACHE = [
   '/',
   '/manifest.json',
