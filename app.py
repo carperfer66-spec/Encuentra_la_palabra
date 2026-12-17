@@ -33,7 +33,8 @@ for item in DICCIONARIO_COMPLETO:
         item["nivel"] = "dificil"
 
 
-ABECEDARIO = list("ABCDEFGHIJKLMNÑOPQRSTUVWXYZ")
+ABECEDARIO = list("ABCDEFGHIJLMNÑOPQRSTUVXYZ")  # Sin K ni W
+LETRAS_CONTIENE = {"G", "Ñ", "Y"}
 
 def quitar_tildes(texto):
     texto = texto.upper()
@@ -52,25 +53,34 @@ def filtrar_diccionario(nivel):
     filtradas = [item for item in DICCIONARIO_COMPLETO if item.get("nivel") == nivel]
     return filtradas if filtradas else DICCIONARIO_COMPLETO
 
-def crear_lista_rosco(cantidad=27, nivel="medio"):
+def crear_lista_rosco(cantidad=25, nivel="medio"):
     base = filtrar_diccionario(nivel)
     por_letra = {letra: [] for letra in ABECEDARIO}
+
     for item in base:
-        inicial = quitar_tildes(item["palabra"])[0]
-        if inicial in por_letra:
+        palabra_norm = quitar_tildes(item["palabra"])
+        inicial = palabra_norm[0]
+        if inicial in por_letra and inicial not in LETRAS_CONTIENE:
             por_letra[inicial].append(item)
+        for letra_cont in LETRAS_CONTIENE:
+            if letra_cont in palabra_norm:
+                por_letra[letra_cont].append(item)
 
     letras_mezcladas = ABECEDARIO[:]
     random.shuffle(letras_mezcladas)
 
-    max_derivadas = 2 if nivel in ("facil", "medio") else 27
+    max_derivadas = 2 if nivel in ("facil", "medio") else 25
     derivadas_usadas = 0
     seleccion_por_letra = {}
+    palabras_usadas = set()
 
     for letra in letras_mezcladas:
-        candidatas = por_letra.get(letra, [])
+        candidatas = [c for c in por_letra.get(letra, []) if c["palabra"] not in palabras_usadas]
         if not candidatas:
-            candidatas = [x for x in DICCIONARIO_COMPLETO if quitar_tildes(x["palabra"])[0] == letra]
+            if letra in LETRAS_CONTIENE:
+                candidatas = [x for x in DICCIONARIO_COMPLETO if letra in quitar_tildes(x["palabra"]) and x["palabra"] not in palabras_usadas]
+            else:
+                candidatas = [x for x in DICCIONARIO_COMPLETO if quitar_tildes(x["palabra"])[0] == letra and x["palabra"] not in palabras_usadas]
 
         if candidatas:
             if derivadas_usadas >= max_derivadas:
@@ -79,6 +89,7 @@ def crear_lista_rosco(cantidad=27, nivel="medio"):
                     candidatas = no_derivadas
 
             elegida = random.choice(candidatas)
+            palabras_usadas.add(elegida["palabra"])
             if elegida.get("es_derivada"):
                 derivadas_usadas += 1
 
@@ -137,7 +148,7 @@ def handle_crear_sala(data):
     nivel = data.get("nivel", "medio")
     tiempo = int(data.get("tiempo", 180))
     nombre = data.get("nombre", "Anfitrión").strip() or "Anfitrión"
-    rosco_compartido = crear_lista_rosco(20, nivel)
+    rosco_compartido = crear_lista_rosco(25, nivel)
 
     salas[codigo] = {
         "jugadores": [{"id": request.sid, "nombre": nombre, "aciertos": 0, "terminado": False}],
