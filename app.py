@@ -34,7 +34,7 @@ for item in DICCIONARIO_COMPLETO:
 
 
 ABECEDARIO = list("ABCDEFGHIJLMNÑOPQRSTUVXYZ")  # Sin K ni W
-LETRAS_CONTIENE = {"G", "Ñ", "Y"}
+LETRAS_CONTIENE = {"Ñ", "Q", "Y"}
 
 def quitar_tildes(texto):
     texto = texto.upper()
