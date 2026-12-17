@@ -737,7 +737,7 @@
         return pool[Math.floor(Math.random() * pool.length)];
     }
 
-    async function obtenerRosco() {
+       async function obtenerRosco() {
         const nivel = document.getElementById("select-nivel").value;
         if (navigator.onLine) {
             try {
@@ -746,20 +746,33 @@
             } catch (e) {}
         }
         const pool = obtenerPoolOfflinePorNivel(nivel);
-        const letras = "ABCDEFGHIJKLMNÑOPQRSTUVWXYZ".split("");
+        const letras = "ABCDEFGHIJLMNÑOPQRSTUVXYZ".split("");
+        const letrasContiene = ["G", "Ñ", "Y"];
         let roscoLocal = [];
+
         letras.forEach(l => {
-            let candidatas = pool.filter(p => normalizar(p.palabra)[0].toUpperCase() === l);
+            const esContiene = letrasContiene.includes(l);
+            const filtrar = (lista) => lista.filter(p => {
+                const norm = normalizar(p.palabra).toUpperCase();
+                return esContiene ? norm.includes(l) : norm.startsWith(l);
+            });
+
+            let candidatas = filtrar(pool);
             if (candidatas.length === 0) {
-                candidatas = diccionarioOffline.filter(p => normalizar(p.palabra)[0].toUpperCase() === l);
+                candidatas = filtrar(diccionarioOffline);
             }
             if (candidatas.length > 0) {
                 const elegida = candidatas[Math.floor(Math.random() * candidatas.length)];
-                roscoLocal.push({ letra: l, palabra: elegida.palabra, definicion: elegida.definicion });
+                roscoLocal.push({
+                    letra: l,
+                    palabra: elegida.palabra,
+                    definicion: elegida.definicion
+                });
             }
         });
         return roscoLocal;
     }
+
 
     async function iniciarSolitario() {
         if (!navigator.onLine && diccionarioOffline.length === 0) {
@@ -853,9 +866,12 @@
         document.getElementById("stat-puntos").innerText = `Aciertos: ${aciertos}/${roscoData.length}`;
     }
 
-    function mostrarLetraActual() {
+       function mostrarLetraActual() {
         const item = roscoData[indiceRosco];
-        document.getElementById("hint-label").innerText = `Con la ${item.letra} (${item.palabra.length} letras):`;
+        const empieza = normalizar(item.palabra).toUpperCase().startsWith(item.letra);
+        const prefijo = empieza ? `Empieza por ${item.letra}` : `Contiene la ${item.letra}`;
+        
+        document.getElementById("hint-label").innerText = `${prefijo} (${item.palabra.length} letras):`;
         document.getElementById("definition-text").innerText = item.definicion;
         document.getElementById("answer-input").value = "";
         document.getElementById("answer-input").focus();
