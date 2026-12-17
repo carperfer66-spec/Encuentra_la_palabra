@@ -315,29 +315,74 @@
     window.addEventListener('offline', actualizarEstadoRed);
     actualizarEstadoRed();
     sincronizarDiccionarioOffline();
-    let lecturaActiva = false;
+        let lecturaActiva = false;
     let microActivo = false;
+    let escuchandoAhora = false;
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     let reconocimiento = null;
+
+    function puedeEscuchar() {
+        const juegoVisible = !document.getElementById("screen-game").classList.contains("hidden");
+        const preguntaVisible = !document.getElementById("active-question-area").classList.contains("hidden");
+        const hablando = ('speechSynthesis' in window && window.speechSynthesis.speaking);
+        return microActivo && reconocimiento && juegoVisible && preguntaVisible && !hablando;
+    }
 
     if (SpeechRecognition) {
         reconocimiento = new SpeechRecognition();
         reconocimiento.lang = 'es-ES';
+        reconocimiento.continuous = false;
         reconocimiento.interimResults = false;
         reconocimiento.maxAlternatives = 1;
 
-        reconocimiento.onstart = () => { document.getElementById("toggle-stt").innerText = "🔴 Escuchando..."; };
+        reconocimiento.onstart = () => {
+            escuchandoAhora = true;
+            const btn = document.getElementById("toggle-stt");
+            btn.innerText = "🔴 Escuchando...";
+            btn.style.background = "var(--danger)";
+        };
+
         reconocimiento.onresult = (event) => {
             let texto = event.results[0][0].transcript.trim().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()¿?¡!]/g, "");
+            if (!texto) return;
+
             if (normalizar(texto) === "pasapalabra") {
-                if (!document.getElementById("btn-pasapalabra").classList.contains("hidden")) pasapalabra();
+                if (!document.getElementById("btn-pasapalabra").classList.contains("hidden")) {
+                    pasapalabra();
+                }
                 return;
             }
             document.getElementById("answer-input").value = texto;
             comprobarRespuesta();
         };
-        reconocimiento.onerror = () => { if (microActivo) document.getElementById("toggle-stt").innerText = "🎤 Responder voz: ON"; };
-        reconocimiento.onend = () => { if (microActivo) document.getElementById("toggle-stt").innerText = "🎤 Responder voz: ON"; };
+
+        reconocimiento.onerror = (event) => {
+            escuchandoAhora = false;
+            // Si el usuario deniega permisos o el micro no está disponible, lo apagamos
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                microActivo = false;
+                const btn = document.getElementById("toggle-stt");
+                btn.innerText = "🎙️ Responder voz: OFF";
+                btn.style.background = "#334155";
+                alert("Permiso de micrófono denegado en el navegador.");
+            }
+            // Si es 'no-speech' o 'aborted', onend se encargará de reanudarlo automáticamente
+        };
+
+        reconocimiento.onend = () => {
+            escuchandoAhora = false;
+            if (microActivo) {
+                const btn = document.getElementById("toggle-stt");
+                btn.innerText = "🎤 Responder voz: ON";
+                btn.style.background = "var(--success)";
+                // Reinicio automático tras un breve respiro para evitar bucles en Android
+                setTimeout(() => {
+                    if (puedeEscuchar() && !escuchandoAhora) {
+                        activarEscucha();
+                    }
+                }, 300);
+            }
+        };
     }
 
     function alternarLectura() {
@@ -351,6 +396,7 @@
             btn.innerText = "🔇 Leer definición: OFF";
             btn.style.background = "#334155";
             if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            if (microActivo) activarEscucha();
         }
     }
 
@@ -379,20 +425,26 @@
         const locucion = new SpeechSynthesisUtterance(`${pista}. ${definicion}`);
         locucion.lang = 'es-ES';
         locucion.rate = 1.05;
-        locucion.onend = () => { if (microActivo) activarEscucha(); };
+        locucion.onend = () => {
+            if (microActivo) {
+                setTimeout(() => activarEscucha(), 250);
+            }
+        };
         window.speechSynthesis.speak(locucion);
     }
 
     function activarEscucha() {
-        if (!microActivo || !reconocimiento) return;
-        if ('speechSynthesis' in window && window.speechSynthesis.speaking) return;
-        try { reconocimiento.start(); } catch (e) {}
+        if (!puedeEscuchar() || escuchandoAhora) return;
+        try {
+            reconocimiento.start();
+        } catch (e) {}
     }
 
     function detenerTodoSonido() {
         if ('speechSynthesis' in window) window.speechSynthesis.cancel();
         try { if (reconocimiento) reconocimiento.stop(); } catch (e) {}
     }
+
     let socket = null, salaActual = "", soyAnfitrion = false, modoActual = "";
     let palabraActual = null, puntos = 0, racha = 0, pistasUsadas = 0, historial = [];
     let roscoData = [], indiceRosco = 0, tiempoRestante = 180, timerInterval = null;
